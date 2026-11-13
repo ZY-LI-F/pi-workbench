@@ -31,6 +31,21 @@ function bootstrap(project: string, sessionId: string): RuntimeBootstrap {
 }
 
 describe("useSessionComposerDraft", () => {
+  it("flushAll preserves pending drafts and attachments across inactive sessions before update", async () => {
+    const first = bootstrap("C:/project", "A");
+    const second = bootstrap("C:/project", "B");
+    const api = draftApi();
+    const { result, rerender } = renderHook(({ source }) => useSessionComposerDraft(source, api), { initialProps: { source: first } });
+    await waitFor(() => expect(result.current.persistence.status).toBe("saved"));
+    const image: ComposerImage = { type: "image", data: "YQ==", mimeType: "image/png", name: "draft.png" };
+    act(() => { result.current.setText("A pending"); result.current.setImages([image]); });
+    rerender({ source: second });
+    act(() => result.current.setText("B pending"));
+    await act(() => result.current.flushAll());
+    expect(api.values.get(sessionComposerDraftKey(first)!)).toMatchObject({ text: "A pending", images: [image] });
+    expect(api.values.get(sessionComposerDraftKey(second)!)).toMatchObject({ text: "B pending" });
+  });
+
   it("consumes only the captured session revision, even when newer text is identical", async () => {
     const first = bootstrap("C:/project", "A");
     const second = bootstrap("C:/project", "B");

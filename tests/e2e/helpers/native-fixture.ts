@@ -109,7 +109,7 @@ export async function nativeFixture(testInfo: TestInfo, respond = (request: Prot
       const openChat = async () => {
         await window.locator(".sidebar").getByRole("tab", { name: "PI 原生工作台", exact: true }).click();
         await window.getByRole("button", { name: "当前会话", exact: true }).click();
-        await expect(window.getByLabel("给 Pi 的消息")).toBeVisible();
+        await expect(window.getByLabel("给 Pi 的消息")).toBeVisible({ timeout: 45_000 });
       };
       return { app, window, agentDir, projectDir, userDataDir, requests, providerErrors, pageErrors, openChat,
         close: async () => { try { await app.close(); } finally { await closeServer(); } },

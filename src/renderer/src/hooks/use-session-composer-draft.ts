@@ -23,6 +23,7 @@ interface SessionComposerDraftController extends SessionComposerDraft {
   readonly clear: () => void;
   readonly prepareSend: () => (() => void);
   readonly flush: () => Promise<void>;
+  readonly flushAll: () => Promise<void>;
 }
 
 const EMPTY_DRAFT: SessionComposerDraft = Object.freeze({ text: "", images: Object.freeze([]) });
@@ -217,6 +218,12 @@ export function useSessionComposerDraft(
     if (inFlight) await inFlight;
   }, [key, persistNow]);
 
+  const flushAll = useCallback(async () => {
+    const keys = new Set([...Object.keys(draftsRef.current), ...timersRef.current.keys(), ...inFlightRef.current.keys()]);
+    if (key) keys.add(key);
+    await Promise.all([...keys].map(persistNow));
+  }, [key, persistNow]);
+
   return useMemo(() => Object.freeze({
     ...draft,
     persistence: key ? persistence[key] ?? Object.freeze({ status: "loading" as const }) : Object.freeze({ status: "saved" as const }),
@@ -225,5 +232,6 @@ export function useSessionComposerDraft(
     clear,
     prepareSend,
     flush,
-  }), [clear, draft, flush, key, persistence, prepareSend, setImages, setText]);
+    flushAll,
+  }), [clear, draft, flush, flushAll, key, persistence, prepareSend, setImages, setText]);
 }

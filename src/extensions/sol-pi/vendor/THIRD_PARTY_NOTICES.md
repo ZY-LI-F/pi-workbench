@@ -8,11 +8,11 @@ The following packages are supplied by the user's Pi installation and retain the
 
 | Package | Development-tested version | License | Source |
 |---|---:|---|---|
-| `@earendil-works/pi-agent-core` | 0.85.1 | MIT | <https://github.com/earendil-works/pi> |
-| `@earendil-works/pi-ai` | 0.85.1 | MIT | <https://github.com/earendil-works/pi> |
-| `@earendil-works/pi-coding-agent` | 0.85.1 | MIT | <https://github.com/earendil-works/pi> |
-| `@earendil-works/pi-tui` | 0.85.1 | MIT | <https://github.com/earendil-works/pi> |
-| `typebox` | 1.3.7 | MIT | <https://github.com/sinclairzx81/typebox> |
+| `@earendil-works/pi-agent-core` | 1.5.0 | MIT | <https://github.com/earendil-works/pi> |
+| `@earendil-works/pi-ai` | 1.5.0 | MIT | <https://github.com/earendil-works/pi> |
+| `@earendil-works/pi-coding-agent` | 1.5.0 | MIT | <https://github.com/earendil-works/pi> |
+| `@earendil-works/pi-tui` | 1.5.0 | MIT | <https://github.com/earendil-works/pi> |
+| `typebox` | 1.3.27 | MIT | <https://github.com/sinclairzx81/typebox> |
 
 ## Development-only dependencies
 

@@ -1,4 +1,4 @@
-import { buildContextEntries, sessionEntryToContextMessages, type SessionEntry } from "@earendil-works/pi-coding-agent";
+import { buildSessionProjection, type SessionEntry } from "@earendil-works/pi-coding-agent";
 import type { SerializableMessage } from "../shared/contracts";
 
 /** Match occurrences in the official active context, never deduplicate by content or timestamp. */
@@ -6,11 +6,11 @@ export function identifySnapshotMessages(
   messages: readonly SerializableMessage[], entries: readonly SessionEntry[], leafId: string | null, sessionId: string,
 ): readonly SerializableMessage[] {
   const occurrences = new Map<string, { readonly ids: string[]; cursor: number }>();
-  for (const entry of buildContextEntries([...entries], leafId)) {
-    for (const message of sessionEntryToContextMessages(entry)) {
+  for (const entry of buildSessionProjection([...entries], leafId).entries) {
+    for (const message of entry.messages) {
       const serialized = JSON.stringify(message);
       const bucket = occurrences.get(serialized) ?? { ids: [], cursor: 0 };
-      bucket.ids.push(entry.id);
+      bucket.ids.push(entry.sourceEntry.id);
       occurrences.set(serialized, bucket);
     }
   }

@@ -2,9 +2,9 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Current source version: **v0.7.3** · Android versionCode: **11**.
+Current source version: **v0.7.4** · Android versionCode: **12**.
 
-The current source pins the official **Pi 0.85.1** runtime. Stella uses one Pi dependency tree and public SDK/RPC interfaces, without a Pi fork. Sol loads as an optional extension, not a second runtime. See the [upgrade verification](docs/testing/pi-0.85.1-upgrade-2026-09-18.md). Previously published installers keep their original bundled version.
+The current source pins the official **Pi 1.5.0** runtime. Stella uses the public SDK and RPC interfaces, and Sol loads into the same runtime as an optional extension. Submission receipts distinguish a started turn, queued input, and input handled by an extension. See the [Pi 1.5.0 release notes](https://github.com/earendil-works/pi/releases/tag/v1.5.0).
 
 **Preferences → Pi version management** compares your local CLI with the bundled Pi at startup. A mismatch offers an update, but only a native confirmation allows npm to install the exact bundled version (including an explicitly disclosed downgrade). Detection checks the executable and global npm prefix; ambiguous installations are reported, never overwritten. The GUI does not require a separate global Pi.
 
@@ -335,13 +335,15 @@ npm run preview
 
 ## Windows and macOS Installers
 
-Builds from the current source bundle `@earendil-works/pi-coding-agent@0.85.1` and its production dependencies. The Electron main process uses Electron's Node runtime to launch the bundled RPC entry, so recipients do not need a global `pi` command or a particular Pi installation path. Codex and Claude are optional external CLIs and are deliberately not bundled.
+Builds from the current source bundle `@earendil-works/pi-coding-agent@1.5.0` and its production dependencies. The Electron main process uses Electron's Node runtime to launch the bundled RPC entry, so recipients do not need a global `pi` command or a particular Pi installation path. Codex and Claude are optional external CLIs and are deliberately not bundled.
 
 Recipient configuration is still read from Pi's standard directory:
 
 - Windows: `%USERPROFILE%\.pi\agent`
 - macOS: `~/.pi/agent`
 - Override: `PI_CODING_AGENT_DIR`
+
+Pi 1.x renamed the Azure provider ID from `azure-openai-responses` to `azure`. If you used the old ID, update the provider references in `auth.json`, `models.json`, and `settings.json` and reselect the model in affected sessions or saved Agent configurations. Kimi Code `baseUrl` overrides must include `/v1`. See the [upstream changelog](https://github.com/earendil-works/pi/blob/v1.5.0/packages/coding-agent/CHANGELOG.md).
 
 Do not package a developer's API Keys, OAuth credentials, or `.pi/agent` directory. A recipient without a separate Pi CLI can launch Stella, but must configure their own Provider credentials before the first model request.
 

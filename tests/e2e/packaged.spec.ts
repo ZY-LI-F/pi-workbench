@@ -114,9 +114,12 @@ test("packaged app boots its bundled Pi RPC runtime", async ({}, testInfo) => {
     await window.getByRole("dialog").getByRole("button", { name: "关闭", exact: true }).click();
     await window.getByRole("button", { name: "打开侧栏", exact: true }).click();
     await expect(window.locator(".sidebar")).toHaveClass(/is-open/);
+    await expect(window.getByRole("button", { name: "关闭侧栏", exact: true })).toBeFocused();
     const composerResize = window.getByRole("separator", { name: "调整输入区高度" });
     await expect(composerResize).toBeVisible();
-    await composerResize.press("ArrowUp");
+    await composerResize.focus();
+    await expect(composerResize).toBeFocused();
+    await window.keyboard.press("ArrowUp");
     await expect(composerResize).toHaveAttribute("aria-valuetext", /像素$/);
 
     const packagedSession = await window.evaluate(async () => {

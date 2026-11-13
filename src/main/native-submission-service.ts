@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { PiResponse } from "../shared/contracts";
-import type { NativeSubmissionInput, NativeSubmissionReceipt, NativeSubmissionResult, NativeTurnCommand } from "../shared/native-submission";
+import { isNativeInputDisposition, type NativeSubmissionInput, type NativeSubmissionReceipt, type NativeSubmissionResult, type NativeTurnCommand } from "../shared/native-submission";
 import type { RuntimeScope } from "../shared/runtime-scope";
 import type { JsonFileStorage } from "./atomic-json-file";
 import { PiCommandRejectedError } from "./pi-rpc-runtime";
@@ -25,6 +25,7 @@ function parseJournal(value: unknown): Journal {
       || !["id", "sessionId", "cwd", "generation", "createdAt", "updatedAt", "digest"].every((key) => typeof receipt[key] === "string" && receipt[key].length > 0)
       || !["prompt", "steer", "follow_up"].includes(receipt.command)
       || !["pending", "accepted", "rejected", "unknown"].includes(receipt.status)
+      || (receipt.disposition !== undefined && (receipt.status !== "accepted" || !isNativeInputDisposition(receipt.disposition, receipt.command)))
       || (receipt.sessionFile !== undefined && typeof receipt.sessionFile !== "string")
       || (receipt.error !== undefined && typeof receipt.error !== "string")
       || ids.has(receipt.id)) throw new Error("原生提交回执内容无效或包含重复 ID");
@@ -113,7 +114,8 @@ export class NativeSubmissionService {
       }
       const response = await this.#deps.send(input.command, scope.cwd, input.id);
       if (!response.success) throw new PiCommandRejectedError(response.error);
-      result = { ...pending, status: "accepted", updatedAt: this.#deps.now() };
+      if (response.command !== input.command.type) throw new Error("Pi 返回了不同命令的提交回执");
+      result = { ...pending, status: "accepted", disposition: response.data.disposition, updatedAt: this.#deps.now() };
     } catch (cause) {
       result = { ...pending, status: cause instanceof PiCommandRejectedError ? "rejected" : "unknown",
         updatedAt: this.#deps.now(), error: message(cause) };

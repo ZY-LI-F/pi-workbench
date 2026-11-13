@@ -2,9 +2,9 @@
 
 [English](README.md) | **简体中文**
 
-当前源码版本：**v0.7.3** · Android versionCode：**11**。
+当前源码版本：**v0.7.4** · Android versionCode：**12**。
 
-当前源码精确锁定官方 **Pi 0.85.1**。Stella 只保留一套 Pi 依赖，使用公开 SDK/RPC 接口；未 fork Pi。Sol 以可选扩展加载，不安装第二套运行时。升级验证见[验收记录](docs/testing/pi-0.85.1-upgrade-2026-09-18.md)。历史已发布安装包仍保留各自原有的内置版本。
+当前源码精确锁定官方 **Pi 1.5.0**。Stella 使用公开 SDK 和 RPC 接口，Sol 作为可选扩展加载到同一运行时。提交回执区分启动回合、进入队列和扩展已处理三种情况。[Pi 1.5.0 发布说明](https://github.com/earendil-works/pi/releases/tag/v1.5.0)
 
 **偏好设置 → Pi 版本管理**：启动时对比本机命令行 Pi 与 GUI 内置 Pi，版本不一致时提示同步，只有原生确认窗口中同意后才安装精确目标版本（本机版本较高时会明确提示降级）。先核对启动入口和 npm 全局目录，不覆盖来源不明的安装。GUI 不要求设备另装全局 Pi。
 
@@ -342,13 +342,15 @@ npm run preview
 
 ## Windows / macOS 安装包
 
-从当前源码构建的安装包采用“内置 Pi 运行时、复用用户配置”的结构。`@earendil-works/pi-coding-agent@0.85.1` 及其生产依赖会随 Stella 一起进入安装包，主进程使用 Electron 自带的 Node 运行内置 RPC 入口，因此接收者的全局 `pi` 命令安装在哪里、有没有加入 `PATH`，都不会影响 GUI 启动。Codex 与 Claude 是可选外部 CLI，明确不进入安装包。
+从当前源码构建的安装包采用“内置 Pi 运行时、复用用户配置”的结构。`@earendil-works/pi-coding-agent@1.5.0` 及其生产依赖会随 Stella 一起进入安装包，主进程使用 Electron 自带的 Node 运行内置 RPC 入口，因此接收者的全局 `pi` 命令安装在哪里、有没有加入 `PATH`，都不会影响 GUI 启动。Codex 与 Claude 是可选外部 CLI，明确不进入安装包。
 
 接收者自己的配置、认证、会话、扩展和技能仍从 Pi 的标准用户目录读取：
 
 - Windows：`%USERPROFILE%\.pi\agent`
 - macOS：`~/.pi/agent`
 - 若设置了 `PI_CODING_AGENT_DIR`，Pi 会改用该目录。
+
+Pi 1.x 将 Azure 提供方 ID 从 `azure-openai-responses` 改为 `azure`。使用过旧 ID 时，需更新 `auth.json`、`models.json` 和 `settings.json` 中的提供方引用，并在受影响的会话或已保存的 Agent 配置中重新选择模型。Kimi Code 自定义 `baseUrl` 需包含 `/v1`。[上游变更记录](https://github.com/earendil-works/pi/blob/v1.5.0/packages/coding-agent/CHANGELOG.md)
 
 不要把开发者自己的 API Key、OAuth 凭据或 `.pi/agent` 目录放进安装包。没有单独安装 Pi CLI 的用户也能启动 Stella，但首次调用模型前仍需配置自己的提供方凭据。
 

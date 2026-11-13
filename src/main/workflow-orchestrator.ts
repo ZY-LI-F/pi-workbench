@@ -95,6 +95,8 @@ export class WorkflowOrchestrator {
   readonly #activeAgents = new Map<string, ActiveAgentRun>();
   readonly #waitingAdmissions = new Map<string, WaitingAdmission>();
   #stopping = false;
+  #updatePaused = false;
+  #advancing = 0;
 
   constructor(dependencies: OrchestratorDependencies) {
     this.#repository = dependencies.repository;
@@ -331,7 +333,22 @@ export class WorkflowOrchestrator {
     this.#waitingAdmissions.clear();
   }
 
+  pauseForUpdate(): () => void {
+    if (this.#activeAgents.size || this.#waitingAdmissions.size || this.#advancing) {
+      throw new Error("工作流正在执行或调度，未安装更新；请等待任务完成");
+    }
+    this.#updatePaused = true;
+    return () => { this.#updatePaused = false; };
+  }
+
   async #advance(runId: string): Promise<void> {
+    if (this.#updatePaused) return;
+    this.#advancing += 1;
+    try { await this.#advanceRun(runId); }
+    finally { this.#advancing -= 1; }
+  }
+
+  async #advanceRun(runId: string): Promise<void> {
     if (this.#stopping) return;
     const state = await this.#repository.read();
     const run = this.#run(state, runId);

@@ -18,7 +18,7 @@ import {
   BrowserWindow,
   clipboard,
   dialog,
-  ipcMain,
+  ipcMain as electronIpcMain,
   net,
   protocol,
   screen,
@@ -72,6 +72,10 @@ import { CodexExecExecutionAdapter } from "./execution-adapters/codex-exec-execu
 import { ClaudePrintExecutionAdapter } from "./execution-adapters/claude-print-execution-adapter";
 import { ExecutionBackendSettingsService } from "./execution-backend-settings-service";
 import { PiVersionService } from "./pi-version-service";
+import { AppUpdateService } from "./app-update-service";
+import { AppUpdateInstallGate } from "./app-update-install-gate";
+import { createElectronUpdateDriver } from "./electron-update-driver";
+import { updateBaseUrl, updateFeedUrl } from "../shared/app-update";
 import { SolModeService } from "./sol-mode-service";
 import { SOL_LAUNCH_ENV, SOL_STATUS_KEY, parseSolModeConfig } from "../shared/sol-mode";
 import type { PiRuntimeStartOptions } from "./pi-rpc-runtime";
@@ -233,6 +237,16 @@ function validatedExtensionResponse(value: unknown): PiExtensionResponse {
 }
 
 let mainWindow: BrowserWindow | null = null;
+let appUpdateService: AppUpdateService;
+const updateInstallGate = new AppUpdateInstallGate();
+// Freeze new renderer requests only during an explicitly confirmed installer handoff.
+// Update controls remain readable, and the install request must not count itself as active work.
+const ipcMain = {
+  handle(channel: string, handler: Parameters<typeof electronIpcMain.handle>[1]): void {
+    electronIpcMain.handle(channel, (event, ...args) => channel.startsWith("stella:app-update:")
+      ? handler(event, ...args) : updateInstallGate.run(() => handler(event, ...args)));
+  },
+};
 const piVersionService = new PiVersionService({
   guiVersion: app.getVersion(),
   bundledVersion: PI_VERSION,
@@ -294,7 +308,7 @@ const singleInstanceLock = app.requestSingleInstanceLock();
 
 let solModeService: SolModeService;
 
-function broadcast(source: "pi" | "runtime" | "board" | "project" | "capability" | "execution-backend" | "companion" | "sol", payload: unknown, scope?: RuntimeScope): void {
+function broadcast(source: "pi" | "runtime" | "board" | "project" | "capability" | "execution-backend" | "companion" | "sol" | "app-update", payload: unknown, scope?: RuntimeScope): void {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   mainWindow.webContents.send("stella:event", { source, payload, scope });
 }
@@ -824,6 +838,10 @@ async function launchTeamTaskForCurrentProject(value: unknown): Promise<BoardBoo
 }
 
 async function dispatchBoardTask(taskId: string): Promise<BoardBootstrap> {
+  return updateInstallGate.run(() => dispatchAdmittedBoardTask(taskId));
+}
+
+async function dispatchAdmittedBoardTask(taskId: string): Promise<BoardBootstrap> {
   assertTaskCapability();
   const state = await boardStore.read();
   const task = state.tasks.find((candidate) => candidate.id === taskId);
@@ -1539,14 +1557,14 @@ async function initializeTaskCapability(): Promise<void> {
       catalog: BUILTIN_ORCHESTRATION_CATALOG,
       receipts: companionCommandReceiptStore,
       handlers: {
-        addComment: async (input) => {
+        addComment: (input) => updateInstallGate.run(async () => {
           const bootstrap = await agentTaskService.addComment(input);
           agentTaskRunner.notify();
           return bootstrap;
-        },
-        resolveGate: (input) => workflowOrchestrator.resolveGate(input),
-        reviewExecution: (input) => executionReviewService.review(input),
-        abortExecution: abortCompanionExecution,
+        }),
+        resolveGate: (input) => updateInstallGate.run(() => workflowOrchestrator.resolveGate(input)),
+        reviewExecution: (input) => updateInstallGate.run(() => executionReviewService.review(input)),
+        abortExecution: (input) => updateInstallGate.run(() => abortCompanionExecution(input)),
       },
     });
     companionControlPlane = new MainCompanionControlPlane({
@@ -1730,6 +1748,12 @@ async function companionGatewayService(): Promise<CompanionGateway> {
 }
 
 function registerIpcHandlers(): void {
+  ipcMain.handle("stella:app-update:get", (event) => { assertMainWindowFrame(event); return appUpdateService.snapshot(); });
+  ipcMain.handle("stella:app-update:check", (event) => { assertMainWindowFrame(event); return appUpdateService.check(); });
+  ipcMain.handle("stella:app-update:download", (event) => { assertMainWindowFrame(event); return appUpdateService.download(); });
+  ipcMain.handle("stella:app-update:cancel", (event) => { assertMainWindowFrame(event); return appUpdateService.cancelDownload(); });
+  ipcMain.handle("stella:app-update:install", (event) => { assertMainWindowFrame(event); return appUpdateService.install(); });
+  ipcMain.handle("stella:app-update:auto-check", (event, value: unknown) => { assertMainWindowFrame(event); return appUpdateService.setAutoCheck(value); });
   ipcMain.handle("stella:sol:get", (event) => {
     assertMainWindowFrame(event);
     return solModeService.snapshot();
@@ -2137,6 +2161,65 @@ function createWindow(): void {
   }
 }
 
+async function configureAppUpdates(): Promise<void> {
+  let baseUrl: string | undefined;
+  let feedUrl: string | undefined;
+  let unavailableReason: string | undefined;
+  let driver: ReturnType<typeof createElectronUpdateDriver> | undefined;
+  try {
+    const metadata = JSON.parse(await readFile(join(app.getAppPath(), "package.json"), "utf8")) as Record<string, unknown>;
+    baseUrl = updateBaseUrl(metadata.stellaUpdateBaseUrl ?? undefined);
+    if (!app.isPackaged) unavailableReason = "开发模式不执行应用更新；请使用包含更新源的正式安装包。";
+    else if (!baseUrl) unavailableReason = "此安装包未配置更新源。发布者需要在打包时配置 HTTPS 下载地址。";
+    else {
+      feedUrl = updateFeedUrl(baseUrl, process.platform, process.arch);
+      driver = createElectronUpdateDriver(feedUrl);
+    }
+  } catch (cause) { unavailableReason = `应用更新配置无效：${errorMessage(cause)}`; }
+  appUpdateService = new AppUpdateService({
+    currentVersion: app.getVersion(), platform: process.platform, arch: process.arch,
+    feedUrl, downloadPageUrl: baseUrl, unavailableReason,
+    driver,
+    storage: new AtomicJsonFile(join(app.getPath("userData"), "app-update-preferences.json")),
+    now: () => new Date().toISOString(), emit: (snapshot) => broadcast("app-update", snapshot),
+    confirmInstall: async (version) => {
+      if (!mainWindow || mainWindow.isDestroyed()) throw new Error("主窗口不可用，无法确认安装更新");
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: "question", title: "安装 Stella 更新", message: `关闭应用并安装 v${version}？`,
+        detail: "将再次检查 Pi 和团队任务是否空闲。运行中的任务不会被强制结束。会话、模型配置和 Skills 保留在本机；本机 Pi 命令行不会被更改。",
+        buttons: ["暂不安装", "安装并重启"], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      return response === 1;
+    },
+    installWhenIdle: async (install) => {
+      await taskCapabilityInitialization;
+      const releases: (() => void)[] = [];
+      try {
+        releases.push(updateInstallGate.acquire());
+        if (agentTaskRunner) releases.push(agentTaskRunner.pauseForUpdate());
+        if (workflowOrchestrator) releases.push(workflowOrchestrator.pauseForUpdate());
+        if (!interactiveCommandRouter) throw new Error("Pi 状态尚不可检查，未安装更新");
+        await interactiveCommandRouter.runRuntimeMaintenance(async () => {
+          await captureCurrentSession();
+          if (boardStore) {
+            const board = await boardStore.read();
+            if (board.agentTasks.some((task) => ["queued", "running"].includes(task.status))
+              || board.runs.some((run) => ["queued", "running"].includes(run.status))) {
+              throw new Error("看板仍有运行或排队中的任务，未安装更新；请完成或明确停止这些任务后重试");
+            }
+          }
+          await composerDraftStore.drain();
+          await install();
+        });
+        // Keep admission closed until the existing before-quit cleanup finishes.
+      } catch (cause) {
+        for (const release of releases.reverse()) release();
+        throw cause;
+      }
+    },
+  });
+}
+
 if (!singleInstanceLock) {
   app.quit();
 } else {
@@ -2242,10 +2325,12 @@ if (!singleInstanceLock) {
       }),
     });
     registerSkinArtworkProtocol();
+    await configureAppUpdates();
     registerIpcHandlers();
     createWindow();
     taskCapabilityInitialization = initializeTaskCapability();
     void taskCapabilityInitialization;
+    void appUpdateService.initialize();
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });

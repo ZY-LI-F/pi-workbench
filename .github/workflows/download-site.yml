@@ -1,0 +1,88 @@
+name: Publish download site
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build installers workflow run ID
+        required: true
+        type: string
+      release_notes:
+        description: Plain-text notes for this release
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: stella-download-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: downloads-production
+    env:
+      STELLA_DOWNLOAD_BASE_URL: ${{ vars.STELLA_DOWNLOAD_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - name: Check selected build provenance
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          [[ "$BUILD_RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" > "$RUNNER_TEMP/build-run.json"
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const run = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/build-run.json"));
+            if (run.conclusion !== "success" || run.head_sha !== process.env.GITHUB_SHA || run.path !== ".github/workflows/release.yml")
+              throw new Error("Use a successful installer build of this exact commit.");
+          '
+      - run: npm ci
+      - name: Test distribution boundaries
+        run: |
+          npm test -- --run tests/unit/download-release.test.ts
+          npm run test:distribution
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.build_run_id }}
+          pattern: stella-*
+          path: installer-artifacts
+          merge-multiple: false
+      - name: Prepare verified download bundle
+        env:
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          test -n "$STELLA_DOWNLOAD_BASE_URL"
+          printf '%s\n' "$RELEASE_NOTES" > "$RUNNER_TEMP/release-notes.txt"
+          npm run release:prepare -- --input installer-artifacts --output download-bundle --notes "$RUNNER_TEMP/release-notes.txt"
+          npm run release:upload -- --source download-bundle --dry-run
+      - name: Upload through pinned SSH and atomically activate
+        env:
+          DOWNLOAD_HOST: ${{ vars.DOWNLOAD_HOST }}
+          DOWNLOAD_USER: ${{ vars.DOWNLOAD_USER }}
+          DOWNLOAD_HOST_FINGERPRINT: ${{ vars.DOWNLOAD_HOST_FINGERPRINT }}
+          DOWNLOAD_SSH_PRIVATE_KEY: ${{ secrets.DOWNLOAD_SSH_PRIVATE_KEY }}
+        run: |
+          umask 077
+          test -n "$DOWNLOAD_SSH_PRIVATE_KEY"
+          printf '%s\n' "$DOWNLOAD_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/download-key"
+          trap 'rm -f "$RUNNER_TEMP/download-key"' EXIT
+          npm run release:upload -- --source download-bundle --host "$DOWNLOAD_HOST" --user "$DOWNLOAD_USER" --key "$RUNNER_TEMP/download-key" --fingerprint "$DOWNLOAD_HOST_FINGERPRINT"
+      - name: Verify published catalog with normal TLS verification
+        run: |
+          curl --fail --show-error --silent "${STELLA_DOWNLOAD_BASE_URL%/}/downloads.json" > "$RUNNER_TEMP/published.json"
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const expected = JSON.parse(readFileSync("download-bundle/downloads.json"));
+            const actual = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/published.json"));
+            if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error("Published catalog differs from verified bundle.");
+          '

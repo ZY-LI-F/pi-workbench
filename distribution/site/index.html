@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="下载 Stella Pi Workbench。独立的 Pi 原生桌面工作台，支持会话、模型、Skills、项目看板与本地产物预览。">
+  <meta name="color-scheme" content="light">
+  <title>下载 Stella · Pi Workbench</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="masthead"><a class="brand" href="./" aria-label="Stella 下载首页"><img src="icon.svg" alt="" width="40" height="40"><span>Stella<small>PI WORKBENCH</small></span></a><a href="https://github.com/ZY-LI-F/pi-workbench" target="_blank" rel="noopener noreferrer">开源代码 <span aria-hidden="true">↗</span></a></header>
+  <main>
+    <section class="intro" aria-labelledby="heading">
+      <div class="intro-copy"><p class="eyebrow">LOCAL FIRST · MADE FOR PI</p><h1 id="heading">你的 Pi。<br>一张完整的工作台。</h1><p class="lede">从一次对话，到一份交付。<br>会话、Skills、项目看板与文件预览，在你的电脑上连在一起。</p><div class="signature">Stella<span>让专注，有自己的空间。</span></div></div>
+      <section class="download-panel" aria-labelledby="download-heading"><div class="download-heading"><h2 id="download-heading">带到你的桌面</h2><span id="version">正在读取版本</span></div><label for="platform">选择你的电脑</label><select id="platform"><option value="win/x64">Windows · x64</option><option value="win/arm64">Windows · ARM64</option><option value="mac/arm64">Mac · Apple Silicon</option><option value="mac/x64">Mac · Intel</option></select><p class="platform-help">Mac 的芯片类型可在苹果菜单「关于本机」中查看。</p><div id="downloads" aria-live="polite"><p>正在获取已发布的安装包…</p></div><p id="load-error" role="alert" hidden></p><button id="retry" class="secondary" type="button" hidden>重新获取版本</button><p class="download-note">首次安装或没有更新入口的旧版本，请从这里下载安装。</p></section>
+    </section>
+    <section class="capabilities" aria-label="工作台能力"><article><span class="feature-mark" aria-hidden="true">↳</span><h2>原生 Pi，独立使用</h2><p>保留 Pi 的会话、模型配置与 Skills。团队功能按需开启，不妨碍日常对话。</p></article><article><span class="feature-mark" aria-hidden="true">▤</span><h2>过程与产物，在一起</h2><p>从项目看板追踪工作，在侧栏查看文档、表格和演示文稿，不必来回找文件。</p></article><article><span class="feature-mark" aria-hidden="true">↓</span><h2>更新，由你决定</h2><p>应用内检查版本，确认后下载和安装。运行中的任务不会因为更新而被强行结束。</p></article></section>
+    <section class="release-notes" aria-labelledby="notes-heading"><div><p class="eyebrow">RELEASE NOTES</p><h2 id="notes-heading">这次更新了什么</h2></div><pre id="notes">正在读取更新说明…</pre></section>
+    <section class="install-help" aria-label="安装与校验说明"><h2>安装前的小提示</h2><details><summary>如何确认文件完整？</summary><p>每个安装包下方都可以展开 SHA-256 校验值。Windows 可使用 Get-FileHash，macOS 可使用 shasum -a 256 核对下载文件。</p><a href="SHA256SUMS.txt">下载校验清单</a></details><details><summary>安装会改变本机 Pi 吗？</summary><p>GUI 带有对应版本的 Pi 核心，不自动更改另行安装的 Pi 命令行。模型配置、Skills 和会话保持在本机。</p></details><details><summary>为什么某个平台没有下载按钮？</summary><p>这里只展示实际上传并校验的安装包。未发布的平台不会用其他架构的文件替代。</p></details></section>
+  </main>
+  <footer><span>Stella · Pi Workbench</span><p>开源工作台。你的会话与项目，留在你的电脑上。</p><a href="https://github.com/ZY-LI-F/pi-workbench/issues" target="_blank" rel="noopener noreferrer">反馈问题 ↗</a></footer>
+</body>
+</html>

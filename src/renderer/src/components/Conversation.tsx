@@ -70,7 +70,7 @@ export function Conversation({
   );
   const visibleMessages = useMemo(
     () => messages.filter((message) =>
-      message.role !== "bashExecution" && !(message.role === "custom" && !message.display),
+      message.role !== "system" && message.role !== "bashExecution" && !(message.role === "custom" && !message.display),
     ),
     [messages],
   );

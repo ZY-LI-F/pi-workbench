@@ -68,7 +68,7 @@ class FakeRuntime implements PiRpcExecutionRuntime {
     if (command.type === "get_state") return { id: "2", type: "response", command: "get_state", success: true, data: { thinkingLevel: "off", isStreaming: false, isCompacting: false, steeringMode: "all", followUpMode: "all", sessionFile: "C:/session.jsonl", sessionId: "session", autoCompactionEnabled: true, messageCount: 2, pendingMessageCount: 0 } };
     if (command.type === "get_session_stats") return { id: "3", type: "response", command: "get_session_stats", success: true, data: { sessionFile: "C:/session.jsonl", sessionId: "session", userMessages: 1, assistantMessages: 1, toolCalls: 0, toolResults: 0, totalMessages: 2, tokens: { input: 10, output: 20, cacheRead: 0, cacheWrite: 0, total: 30 }, cost: 0.01 } };
     if (command.type === "get_messages") return { id: "4", type: "response", command: "get_messages", success: true, data: { messages: [{ role: "assistant", stopReason: "stop", content: [], provider: "test", model: "test", timestamp: 1 }] } };
-    if (command.type === "prompt") return { id: "5", type: "response", command: "prompt", success: true };
+    if (command.type === "prompt") return { id: "5", type: "response", command: "prompt", success: true, data: { disposition: "started" } };
     throw new Error(`FakeRuntime 没有实现命令 ${command.type}`);
   }
 
@@ -143,6 +143,16 @@ async function setup(
 }
 
 describe("WorkflowOrchestrator", () => {
+  it("refuses installation while a workflow agent is running", async () => {
+    const { orchestrator, taskId, runtimeFactory } = await setup();
+    const release = orchestrator.pauseForUpdate();
+    release();
+    await orchestrator.dispatch(taskId);
+    await vi.waitFor(() => expect(runtimeFactory.runtimes[0]?.running).toBe(true));
+    expect(() => orchestrator.pauseForUpdate()).toThrow("工作流正在执行");
+    await orchestrator.shutdown();
+  });
+
   it("inherits the application model for workflow Agents without overrides", async () => {
     const runtimeFactory = new FakeRuntimeFactory();
     const { orchestrator, taskId } = await setup(

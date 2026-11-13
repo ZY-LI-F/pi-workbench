@@ -181,7 +181,7 @@ function SkillInvocationCard({
 
 export function MessageCard({ api, message, toolExecutions, entryId, onFork, onPreviewFile }: MessageCardProps) {
   const { copied, copyError, copy } = useCopyFeedback(api);
-  if (message.role === "bashExecution") return null;
+  if (message.role === "system" || message.role === "bashExecution") return null;
   if (message.role === "branchSummary" || message.role === "compactionSummary") {
     return (
       <details className="session-summary-card">

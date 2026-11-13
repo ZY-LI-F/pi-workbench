@@ -16,8 +16,10 @@ import { Modal } from "./Modal";
 import { FeatureGuideDialog } from "../features/help/FeatureGuideDialog";
 import { PiVersionSetting, type PiVersionSettingProps } from "./PiVersionSetting";
 import { SolModeSetting, type SolModeSettingProps } from "./SolModeSetting";
+import { AppUpdateSetting, type AppUpdateSettingProps } from "./AppUpdateSetting";
 
 interface SettingsDialogProps {
+  readonly appUpdate?: AppUpdateSettingProps;
   readonly piVersion?: PiVersionSettingProps;
   readonly solMode?: SolModeSettingProps;
   readonly bootstrap?: RuntimeBootstrap;
@@ -175,6 +177,7 @@ function CompanionSetting({
 }
 
 export function SettingsDialog({
+  appUpdate,
   piVersion,
   solMode,
   bootstrap,
@@ -212,6 +215,7 @@ export function SettingsDialog({
     <><Modal title="偏好设置" eyebrow="STELLA SETTINGS" onClose={onClose} className="settings-dialog">
       <div className="settings-scroll">
         <button type="button" className="settings-guide-entry" onClick={() => setGuideOpen(true)}><BookOpen size={26} /><span><strong>功能介绍与操作说明</strong><small>项目看板、任务、Pi 会话与手机连接 · 图文三步上手</small></span><ArrowRight size={18} /></button>
+        {appUpdate && <AppUpdateSetting {...appUpdate} />}
         {piVersion && <PiVersionSetting {...piVersion} />}
         {solMode && <SolModeSetting {...solMode} />}
         <section className="settings-section settings-section--skins">

@@ -39,7 +39,7 @@ class FakeRuntime implements PiRpcExecutionRuntime {
     if (command.type === "get_state") return { id: "state", type: "response", command: command.type, success: true, data: { sessionFile: "C:/sessions/background.jsonl" } } as PiResponse;
     if (command.type === "get_session_stats") return { id: "stats", type: "response", command: command.type, success: true, data: { tokens: { input: 1, output: 2 }, cost: 0 } } as PiResponse;
     if (command.type === "get_messages") return { id: "messages", type: "response", command: command.type, success: true, data: { messages: [{ role: "assistant", stopReason: "stop" }] } } as PiResponse;
-    if (command.type === "prompt") return { id: "prompt", type: "response", command: command.type, success: true };
+    if (command.type === "prompt") return { id: "prompt", type: "response", command: command.type, success: true, data: { disposition: "started" } };
     throw new Error(`未实现命令 ${command.type}`);
   }
 

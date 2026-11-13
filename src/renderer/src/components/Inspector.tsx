@@ -65,6 +65,7 @@ export type InspectorTab = "context" | "activity" | "tree" | "files";
 function entrySummary(node: SessionTreeSummary): string {
   const message = node.entry.message;
   if (!message) return node.label || node.entry.type;
+  if (message.role === "system") return "系统上下文";
   if (!("content" in message)) {
     if (message.role === "branchSummary" || message.role === "compactionSummary") return message.summary.slice(0, 72);
     if (message.role === "bashExecution") return message.command.slice(0, 72);

@@ -74,8 +74,7 @@ function sessionTitle(session: SessionSummary): string {
   return skill ? skillInvocationCommand(skill) : firstMessage === "(no messages)" ? "未命名会话" : firstMessage || "未命名会话";
 }
 
-function messageText(message: SerializableMessage): string {
-  if (!("content" in message)) return "";
+function messageText(message: Extract<SerializableMessage, { role: "user" }>): string {
   const content = message.content;
   if (typeof content === "string") return content;
   return content

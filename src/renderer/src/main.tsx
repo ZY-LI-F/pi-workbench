@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/app-update.css";
 import "./styles/conversation.css";
 import "./styles/kanban.css";
 import "./styles/models.css";

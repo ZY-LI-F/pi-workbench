@@ -81,6 +81,15 @@ async function startedRuntime(
 }
 
 describe("PiRpcRuntime request boundaries", () => {
+  it("rejects a successful input response without the Pi 1.5 disposition", async () => {
+    const { child, runtime, signals } = await startedRuntime(5_000);
+    const pending = runtime.send({ type: "prompt", message: "verify acknowledgement" });
+    const id = child.requests.at(-1)?.id;
+    child.stdout.write(`${JSON.stringify({ id, type: "response", command: "prompt", success: true })}\n`);
+    await expect(pending).rejects.toThrow("没有返回有效的输入处理状态");
+    expect(signals).toContainEqual(expect.objectContaining({ type: "protocol_error" }));
+  });
+
   it("survives stdin EPIPE after signal exit and never waits for an exit that already happened", async () => {
     let closed = false;
     const { child, runtime, signals } = await startedRuntime(5_000, undefined, undefined, undefined, {
@@ -231,7 +240,7 @@ describe("PiRpcRuntime request boundaries", () => {
   it("rejects a response whose command does not match the request ID", async () => {
     const { child, runtime } = await startedRuntime(5_000);
     const pending = runtime.send({ type: "abort" });
-    child.stdout.write(`${JSON.stringify({ id: child.requests.at(-1)?.id, type: "response", command: "prompt", success: true })}\n`);
+    child.stdout.write(`${JSON.stringify({ id: child.requests.at(-1)?.id, type: "response", command: "prompt", success: true, data: { disposition: "started" } })}\n`);
     await expect(pending).rejects.toThrow("响应与请求不匹配");
   });
 

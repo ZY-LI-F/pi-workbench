@@ -164,7 +164,11 @@ export class PiRpcExecutionAdapter implements ExecutionBackend {
       if (signal.aborted) throw new ExecutionAbortedError();
       await assertRequiredAgentSkills(runtime, request.agent);
       if (signal.aborted) throw new ExecutionAbortedError();
-      await runtime.send({ type: "prompt", message: request.prompt });
+      const promptResponse = await runtime.send({ type: "prompt", message: request.prompt });
+      if (!promptResponse.success) throw new Error(promptResponse.error);
+      if (promptResponse.command !== "prompt") throw new Error("Pi 返回了错误的任务输入响应");
+      if (promptResponse.data.disposition === "handled") throw new Error("Pi 扩展已处理任务输入，未为该输入启动模型回合");
+      if (promptResponse.data.disposition === "queued") throw new Error("Pi 将任务输入加入队列，未启动独立模型回合");
       await settledPromise;
       if (terminalError !== undefined) throw terminalError;
       if (signal.aborted) throw new ExecutionAbortedError();

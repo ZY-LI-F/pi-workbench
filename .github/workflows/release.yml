@@ -40,6 +40,7 @@ jobs:
 
     runs-on: ${{ matrix.os }}
     env:
+      STELLA_DOWNLOAD_BASE_URL: ${{ vars.STELLA_DOWNLOAD_BASE_URL }}
       STELLA_REQUIRE_SIGNING: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '0' }}
       STELLA_REQUIRE_NOTARIZATION: ${{ startsWith(github.ref, 'refs/tags/v') && matrix.family == 'mac' && '1' || '0' }}
 
@@ -195,9 +196,14 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: release-artifacts
-          merge-multiple: true
+          merge-multiple: false
 
       - name: Create release and upload installers
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$GITHUB_REF_NAME" release-artifacts/* --generate-notes --verify-tag
+        run: |
+          # latest-mac.yml has the same name on both Macs. Never merge/overwrite it.
+          # Generic updater metadata belongs in architecture-specific download-site feeds.
+          mapfile -d '' stella_assets < <(find release-artifacts -type f ! -name 'latest*.yml' -print0)
+          test "${#stella_assets[@]}" -gt 0
+          gh release create "$GITHUB_REF_NAME" "${stella_assets[@]}" --generate-notes --verify-tag

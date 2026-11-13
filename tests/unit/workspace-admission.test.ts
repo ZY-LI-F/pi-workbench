@@ -90,6 +90,8 @@ describe("WorkspaceAdmission", () => {
 });
 
 describe("InteractiveCommandRouter", () => {
+  const started: PiResponse = { type: "response", command: "prompt", success: true, data: { disposition: "started" } };
+
   it("rejects maintenance immediately during shell execution, then permits it after completion", async () => {
     const admission = new WorkspaceAdmission({ canonicalize });
     let finish!: (response: PiResponse) => void;
@@ -106,7 +108,7 @@ describe("InteractiveCommandRouter", () => {
 
   it("does not start maintenance in the asynchronous prompt-admission gap", async () => {
     const admission = new WorkspaceAdmission({ canonicalize });
-    const runtime = { send: vi.fn(async () => ({ type: "response", command: "prompt", success: true } as PiResponse)) };
+    const runtime = { send: vi.fn(async () => started) };
     const router = new InteractiveCommandRouter({ runtime, admission });
     const sending = router.send({ type: "prompt", message: "start" }, "C:/repo");
     expect(() => router.assertMaintenanceAvailable()).toThrow("等待当前操作");
@@ -116,7 +118,7 @@ describe("InteractiveCommandRouter", () => {
   });
   it("holds a turn lease until agent_settled and delays background launch", async () => {
     const admission = new WorkspaceAdmission({ canonicalize });
-    const runtime = { send: vi.fn(async (command: PiCommand): Promise<PiResponse> => ({ id: "1", type: "response", command: command.type, success: true })) };
+    const runtime = { send: vi.fn(async () => started) };
     const router = new InteractiveCommandRouter({ runtime, admission, id: () => "interactive-turn" });
     await router.send({ type: "prompt", message: "修改项目" }, "C:/repo");
     let granted = false;
@@ -130,10 +132,25 @@ describe("InteractiveCommandRouter", () => {
     lease.release();
   });
 
+  it("keeps the workspace leased if a handled input started independent model work", async () => {
+    const admission = new WorkspaceAdmission({ canonicalize });
+    const runtime = { send: vi.fn(async (command: PiCommand): Promise<PiResponse> => command.type === "get_state"
+      ? { type: "response", command: "get_state", success: true, data: { sessionId: "session", thinkingLevel: "off",
+        isStreaming: true, isCompacting: false, pendingMessageCount: 0, messageCount: 0, autoCompactionEnabled: true,
+        steeringMode: "all", followUpMode: "one-at-a-time" } }
+      : { type: "response", command: "prompt", success: true, data: { disposition: "handled" } }) };
+    const router = new InteractiveCommandRouter({ runtime, admission });
+
+    await router.send({ type: "prompt", message: "/run-extension" }, "C:/repo");
+    expect(await admission.currentOwner("C:/repo")).toMatchObject({ kind: "interactive" });
+    router.handlePiEvent({ type: "agent_settled" });
+    expect(await admission.currentOwner("C:/repo")).toBeUndefined();
+  });
+
   it("rejects prompt and bash while a background owner holds the workspace", async () => {
     const admission = new WorkspaceAdmission({ canonicalize });
     const ownerLease = await admission.acquireBackground("C:/repo", backgroundOwner("busy"));
-    const runtime = { send: vi.fn(async () => ({ id: "1", type: "response", command: "prompt", success: true } as PiResponse)) };
+    const runtime = { send: vi.fn(async () => started) };
     const router = new InteractiveCommandRouter({ runtime, admission });
 
     await expect(router.send({ type: "prompt", message: "race" }, "C:/repo")).rejects.toBeInstanceOf(WorkspaceBusyError);
@@ -149,7 +166,7 @@ describe("InteractiveCommandRouter", () => {
     const runtime = {
       send: vi.fn(async (command: PiCommand): Promise<PiResponse> => command.type === "compact"
         ? compaction
-        : { id: "1", type: "response", command: command.type, success: true }),
+        : started),
     };
     const router = new InteractiveCommandRouter({ runtime, admission });
 
@@ -167,7 +184,7 @@ describe("InteractiveCommandRouter", () => {
     let releaseMaintenance: (() => void) | undefined;
     const maintenance = new Promise<void>((resolve) => { releaseMaintenance = resolve; });
     const admission = new WorkspaceAdmission({ canonicalize });
-    const runtime = { send: vi.fn(async (command: PiCommand): Promise<PiResponse> => ({ id: "1", type: "response", command: command.type, success: true })) };
+    const runtime = { send: vi.fn(async () => started) };
     const router = new InteractiveCommandRouter({ runtime, admission });
 
     const reloading = router.runRuntimeMaintenance(() => maintenance);

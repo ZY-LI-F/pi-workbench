@@ -6,6 +6,7 @@ import type { AgentThinkingLevel } from "../shared/kanban";
 import { appendDiagnosticText } from "../shared/diagnostics";
 import type { RuntimeScope } from "../shared/runtime-scope";
 import type { NativeRequestTrace } from "../shared/native-diagnostics";
+import { isNativeInputDisposition } from "../shared/native-submission";
 import type { PiProcessSupervisor } from "./pi-process-supervisor";
 
 type SpawnProcess = (
@@ -436,6 +437,13 @@ export class PiRpcRuntime {
       if (parsed.command !== pending.command || typeof parsed.success !== "boolean") {
         this.#protocolFailure(context, "Pi RPC 响应与请求不匹配", record);
         return;
+      }
+      if (parsed.success && (parsed.command === "prompt" || parsed.command === "steer" || parsed.command === "follow_up")) {
+        const data: unknown = parsed.data;
+        if (!isRecord(data) || !isNativeInputDisposition(data.disposition, parsed.command)) {
+          this.#protocolFailure(context, `Pi RPC ${parsed.command} 没有返回有效的输入处理状态`, record);
+          return;
+        }
       }
       context.pending.delete(parsed.id);
       this.#dependencies.emitRequestTrace?.({ id: parsed.id, command: pending.command, stage: parsed.success ? "accepted" : "rejected" }, this.#scope(context));

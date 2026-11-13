@@ -12,7 +12,7 @@ function setup() {
   let saved: unknown;
   let scope: RuntimeScope | undefined = SCOPE;
   const storage = { read: vi.fn(async () => saved), write: vi.fn(async (value: unknown) => { saved = structuredClone(value); }) };
-  const send = vi.fn(async (): Promise<PiResponse> => ({ type: "response", command: "prompt", success: true }));
+  const send = vi.fn(async (): Promise<PiResponse> => ({ type: "response", command: "prompt", success: true, data: { disposition: "started" } }));
   const deps = { storage, send, scope: () => scope, now: () => "2026-09-12T05:00:00.000Z" };
   return { storage, send, service: new NativeSubmissionService(deps), restart: () => new NativeSubmissionService(deps),
     saved: () => saved, seed: (value: unknown) => { saved = value; }, scope: (value: RuntimeScope | undefined) => { scope = value; } };
@@ -23,10 +23,10 @@ describe("native submission journal", () => {
     const env = setup();
     env.send.mockImplementation(async () => {
       expect(env.saved()).toMatchObject({ version: 1, receipts: [{ id: INPUT.id, status: "pending" }] });
-      return { type: "response", command: "prompt", success: true };
+      return { type: "response", command: "prompt", success: true, data: { disposition: "started" } };
     });
     const result = await env.service.submit(INPUT);
-    expect(result.receipt.status).toBe("accepted");
+    expect(result.receipt).toMatchObject({ status: "accepted", disposition: "started" });
     expect(env.send).toHaveBeenCalledWith(INPUT.command, SCOPE.cwd, INPUT.id);
     expect(JSON.stringify(env.saved())).not.toContain(INPUT.command.message);
     expect(JSON.stringify(result)).not.toContain("digest");
@@ -49,7 +49,7 @@ describe("native submission journal", () => {
     const env = setup();
     env.send.mockImplementation(async () => {
       env.storage.write.mockRejectedValueOnce(new Error("receipt write lost"));
-      return { type: "response", command: "prompt", success: true };
+      return { type: "response", command: "prompt", success: true, data: { disposition: "started" } };
     });
     const result = await env.service.submit(INPUT);
     expect(result).toMatchObject({ receipt: { status: "accepted" }, persistenceError: expect.stringContaining("未能落盘") });

@@ -95,8 +95,8 @@ export class InteractiveCommandRouter {
     if (existing && existing.workspacePath !== workspacePath) {
       throw new Error(`Interactive Pi 已占用另一工作区: ${existing.workspacePath}`);
     }
-    const newlyAcquired = !existing;
-    if (newlyAcquired) {
+    let active = existing;
+    if (!active) {
       const lease = await this.#admission.acquireInteractive(workspacePath, {
         id: this.#id(),
         kind: "interactive",
@@ -106,14 +106,31 @@ export class InteractiveCommandRouter {
         lease.release();
         throw new Error("Pi Runtime 正在重载模型配置；请等待重载完成后再发送命令");
       }
-      this.#active = Object.freeze({ workspacePath, lease });
+      active = this.#active = Object.freeze({ workspacePath, lease });
     }
+    let response: PiResponse;
     try {
-      return await this.#runtime.send(command, requestId);
+      response = await this.#runtime.send(command, requestId);
     } catch (cause) {
-      if (newlyAcquired) this.release();
+      if (!existing && this.#active === active) this.release();
       throw cause;
     }
+    if (response.success && (response.command === "prompt" || response.command === "steer" || response.command === "follow_up")
+      && response.data.disposition === "handled" && this.#active === active) {
+      // Extensions can handle input without emitting agent_settled, or start independent work.
+      // The state read runs before the next command in the main process's native operation queue.
+      try {
+        const state = await this.#runtime.send({ type: "get_state" });
+        if (!state.success) throw new Error(state.error);
+        if (state.command !== "get_state") throw new Error("Pi 返回了错误的会话状态响应");
+        // Standalone compaction has its own idle check before session maintenance.
+        if (this.#active === active && state.data.isStreaming === false && state.data.pendingMessageCount === 0) this.release();
+      } catch (cause) {
+        // Preserve the authoritative input receipt if the separate state query fails.
+        console.error("Pi 已处理输入，无法确认工作区是否已空闲", cause);
+      }
+    }
+    return response;
   }
 
   async #sendBash(command: PiCommand, workspacePath: string): Promise<PiResponse> {

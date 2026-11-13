@@ -149,7 +149,7 @@ describe("usePiRuntime error reporting", () => {
   });
 
   it("does not turn a successful prompt into a send failure when only the refresh fails", async () => {
-    const response: PiResponse = { id: "prompt-1", type: "response", command: "prompt", success: true };
+    const response: PiResponse = { id: "prompt-1", type: "response", command: "prompt", success: true, data: { disposition: "started" } };
     const api = runtimeApi({
       command: vi.fn(async () => response),
       refresh: vi.fn(async () => { throw new Error("refresh transport failed"); }),

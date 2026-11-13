@@ -66,6 +66,7 @@ export class AgentTaskRunner {
   #scheduling = false;
   #ready = false;
   #stopping = false;
+  #updatePaused = false;
 
   constructor(dependencies: AgentTaskRunnerDependencies) {
     this.#service = dependencies.service;
@@ -93,12 +94,20 @@ export class AgentTaskRunner {
   }
 
   notify(): void {
-    if (!this.#ready || this.#stopping || this.#scheduling) return;
+    if (!this.#ready || this.#stopping || this.#scheduling || this.#updatePaused) return;
     const schedule = this.#schedule();
     this.#schedulePromise = schedule;
     void schedule
       .catch((error) => this.#reportError(error))
       .finally(() => { if (this.#schedulePromise === schedule) this.#schedulePromise = undefined; });
+  }
+
+  pauseForUpdate(): () => void {
+    if (this.#active.size || this.#waiting.size || this.#preparations.size || this.#scheduling) {
+      throw new Error("团队任务正在执行或准备执行，未安装更新；请等待任务完成");
+    }
+    this.#updatePaused = true;
+    return () => { this.#updatePaused = false; this.notify(); };
   }
 
   async abortTask(taskId: string, expectedAgentTaskId?: string): Promise<BoardBootstrap> {

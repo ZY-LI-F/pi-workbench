@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ServerResponse } from "node:http";
 import type { BridgeEvent, PiResponse } from "../../src/shared/contracts";
+import { DEFAULT_SOL_MODE } from "../../src/shared/sol-mode";
 import { nativeFixture, protocolReply } from "./helpers/native-fixture";
 
 type UpgradeTestWindow = Window & {
@@ -174,8 +175,8 @@ test("clears both native message queues without aborting or replaying the active
     await input.fill("只运行当前回合");
     await input.press("Enter");
     await expect.poll(() => Boolean(pending)).toBe(true);
-    expect(await window.evaluate(() => window.stella.command({ type: "steer", message: "REMOVE_STEERING" }))).toMatchObject({ success: true });
-    expect(await window.evaluate(() => window.stella.command({ type: "follow_up", message: "REMOVE_FOLLOWUP" }))).toMatchObject({ success: true });
+    expect(await window.evaluate(() => window.stella.command({ type: "steer", message: "REMOVE_STEERING" }))).toMatchObject({ success: true, data: { disposition: "queued" } });
+    expect(await window.evaluate(() => window.stella.command({ type: "follow_up", message: "REMOVE_FOLLOWUP" }))).toMatchObject({ success: true, data: { disposition: "queued" } });
     expect(await window.evaluate(async () => (await window.stella.refresh()).state.pendingMessageCount)).toBe(2);
     expect(await window.evaluate(() => window.stella.command({ type: "clear_queue" }))).toMatchObject({
       command: "clear_queue", success: true, data: { steering: ["REMOVE_STEERING"], followUp: ["REMOVE_FOLLOWUP"] },
@@ -192,5 +193,39 @@ test("clears both native message queues without aborting or replaying the active
     expect(JSON.stringify(snapshot.messages)).not.toContain("REMOVE_FOLLOWUP");
     expect(fixture.pageErrors).toEqual([]);
     expect(fixture.providerErrors).toEqual([]);
+  } finally { await fixture.close(); }
+});
+
+test("records extension-handled input and releases the idle workspace for runtime maintenance", async ({}, testInfo) => {
+  const fixture = await nativeFixture(testInfo, undefined, {}, async ({ agentDir }) => {
+    const extensions = join(agentDir, "extensions");
+    await mkdir(extensions, { recursive: true });
+    await writeFile(join(extensions, "stella-e2e-handled.ts"), `export default function (pi) {
+      pi.registerCommand("stella-e2e-handled", {
+        handler(_args, ctx) { ctx.ui.notify("E2E_EXTENSION_HANDLED", "info"); }
+      });
+    }`);
+  });
+  const { window } = fixture;
+  try {
+    await fixture.openChat();
+    const input = window.getByLabel("给 Pi 的消息");
+    await input.fill("/stella-e2e-han");
+    await expect(window.getByRole("option", { name: /\/stella-e2e-handled/ })).toBeVisible();
+    await input.press("Enter");
+    await expect(input).toHaveValue("/stella-e2e-handled ");
+    await input.press("Enter");
+    await expect(window.getByText("E2E_EXTENSION_HANDLED", { exact: true })).toBeVisible();
+    await expect(input).toHaveValue("");
+    const handled = await window.evaluate(() => window.stella.refresh());
+    expect(handled.submissions).toMatchObject([{ status: "accepted", disposition: "handled" }]);
+    expect(handled.state.isStreaming).toBe(false);
+    expect(handled.messages).toHaveLength(0);
+    expect(fixture.requests.filter((request) => request.body)).toHaveLength(0);
+    expect((await window.evaluate((config) => window.stella.solModeApply(config), DEFAULT_SOL_MODE)).phase).toBe("disabled");
+    const after = await window.evaluate(() => window.stella.refresh());
+    expect(after.state.sessionId).toBe(handled.state.sessionId);
+    expect(after.submissions).toEqual(handled.submissions);
+    expect(fixture.pageErrors).toEqual([]);
   } finally { await fixture.close(); }
 });

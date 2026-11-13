@@ -1,0 +1,13 @@
+.app-update-setting { min-width: 0; }
+.app-update-setting__summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; }
+.app-update-setting__summary strong { font: 600 1.4rem var(--font-mono); }
+.app-update-setting__summary span { color: var(--text-muted); font-size: .86rem; }
+.app-update-setting > small { display: block; color: var(--text-muted); line-height: 1.7; }
+.app-update-setting p { font-size: .86rem; line-height: 1.7; }
+.app-update-setting__url { overflow-wrap: anywhere; }
+.app-update-setting__actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.app-update-setting__release { margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.app-update-setting__release pre { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .86rem; line-height: 1.7; margin-bottom: 0; }
+.app-update-setting__progress { display: grid; gap: 6px; margin: 14px 0; font-size: .8rem; }
+.app-update-setting__progress progress { width: 100%; accent-color: var(--accent); }
+.app-update-setting__error { color: var(--danger); white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -28,7 +28,7 @@ test("v0.6 native receipts, duplicate delivery, file references and private diag
     expect(new Set(users.map((message) => message.stella?.entryId)).size).toBe(2);
     expect(users.every((message) => Boolean(message.stella?.entryId))).toBe(true);
     expect(snapshot.submissions).toHaveLength(2);
-    expect(snapshot.submissions?.every((receipt) => receipt.status === "accepted")).toBe(true);
+    expect(snapshot.submissions?.every((receipt) => receipt.status === "accepted" && receipt.disposition === "started")).toBe(true);
     const duplicate = await window.evaluate(async ({ id, sessionId }) => window.stella.submitNativeTurn({ id, sessionId,
       command: { type: "prompt", message: "PRIVATE_NATIVE_PROMPT 中文😀重复输入", images: [] } }), { id: snapshot.submissions![0]!.id, sessionId: snapshot.state.sessionId });
     expect(duplicate.receipt.status).toBe("accepted");
@@ -104,6 +104,7 @@ test("pending crash receipts recover as unknown and require an explicit new-inpu
     await window.locator(".sidebar").getByRole("tab", { name: "任务栏", exact: true }).click();
     await window.locator(".sidebar .session-item").filter({ hasText: "恢复测试会话" }).click();
     await expect(window.locator(".submission-warning")).toContainText("尚未确认");
+    await expect(window.locator(".message--assistant")).toContainText("已有历史记录");
     expect((await window.evaluate(() => window.stella.refresh())).state.sessionFile).toBe(sessionFile);
     expect(fixture.requests.filter((request) => request.body)).toHaveLength(0);
     const input = window.getByLabel("给 Pi 的消息");
@@ -163,6 +164,8 @@ for (const solEnabled of [false, true]) test(`reconnects an unexpectedly termina
     expect(offline.scope.sessionId).toBe(before.state.sessionId);
     expect(offline.submissions).toHaveLength(1);
     await window.getByRole("button", { name: "重试连接", exact: true }).click();
+    await expect.poll(() => window.evaluate(async () => (await window.stella.capabilities()).pi), { timeout: 45_000 })
+      .toMatchObject({ state: "ready" });
     await expect(window.locator(".chat-runtime-banner")).toHaveCount(0);
     const after = await window.evaluate(() => window.stella.refresh());
     expect(after.state.sessionId).toBe(before.state.sessionId);

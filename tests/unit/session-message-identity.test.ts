@@ -23,4 +23,14 @@ describe("official Pi message identities", () => {
     expect(items[1]?.stella?.entryId).toBeUndefined();
     expect(items[0]?.stella?.key).not.toBe(items[1]?.stella?.key);
   });
+  it("keeps the original fork target for context edits even when the projected messages become identical", () => {
+    const original = entry("one", null);
+    const other = entry("two", "one");
+    const edit: SessionEntry = { type: "context_edit", id: "edit", parentId: "two", targetId: "one",
+      timestamp: "2026-09-12T00:00:01Z", replacement: { content: "replaced" } };
+    const replaced = { ...message, content: "replaced" } as const;
+    const entries = [original, { ...other, message: replaced } as SessionEntry, edit];
+    expect(identifySnapshotMessages([replaced, replaced], entries, "edit", "session").map((item) => item.stella?.entryId))
+      .toEqual(["one", "two"]);
+  });
 });

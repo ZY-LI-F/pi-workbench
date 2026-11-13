@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { Copy, RefreshCw } from "lucide-react";
 import type { StellaDesktopApi } from "@shared/contracts";
-import type { NativeSubmissionReceipt, NativeSubmissionStatus } from "@shared/native-submission";
+import type { NativeInputDisposition, NativeSubmissionReceipt, NativeSubmissionStatus } from "@shared/native-submission";
 
 const LABELS: Record<NativeSubmissionStatus, string> = {
   pending: "正在提交", accepted: "Pi 已接收", rejected: "Pi 已拒绝", unknown: "发送结果未知",
+};
+const DISPOSITION_LABELS: Record<NativeInputDisposition, string> = {
+  started: "Pi 已接收并启动回合", queued: "Pi 已加入队列", handled: "扩展已处理输入",
 };
 
 export function NativeSubmissionPanel({ api, receipts, error, onRefresh }: {
@@ -21,7 +24,7 @@ export function NativeSubmissionPanel({ api, receipts, error, onRefresh }: {
     {feedback && <p role="status">{feedback}</p>}
     {receipts.length === 0 && !error && <p>本会话还没有 GUI 提交回执。</p>}
     {receipts.map((receipt) => <details key={receipt.id} className={`native-receipt native-receipt--${receipt.status}`}>
-      <summary><span>{LABELS[receipt.status]}</span><time dateTime={receipt.createdAt}>{new Date(receipt.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time></summary>
+      <summary><span>{receipt.disposition ? DISPOSITION_LABELS[receipt.disposition] : LABELS[receipt.status]}</span><time dateTime={receipt.createdAt}>{new Date(receipt.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time></summary>
       <dl><dt>提交 ID</dt><dd>{receipt.id}</dd><dt>会话 ID</dt><dd>{receipt.sessionId}</dd><dt>运行代际</dt><dd>{receipt.generation}</dd></dl>
       {receipt.error && <p>{receipt.error}</p>}
       <button type="button" className="button-secondary" onClick={() => {

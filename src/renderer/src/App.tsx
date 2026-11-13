@@ -62,6 +62,8 @@ import { Inspector, type InspectorTab } from "./components/Inspector";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { PiVersionNotice } from "./components/PiVersionSetting";
 import { usePiVersion } from "./hooks/use-pi-version";
+import { useAppUpdate } from "./hooks/use-app-update";
+import { AppUpdateNotice } from "./components/AppUpdateSetting";
 import { useSolMode } from "./hooks/use-sol-mode";
 import { Sidebar, type WorkspaceView } from "./components/Sidebar";
 import { TerminalDrawer } from "./components/TerminalDrawer";
@@ -159,6 +161,7 @@ export function App({ api }: AppProps) {
   const capabilities = useCapabilities(api);
   const executionBackends = useExecutionBackends(api);
   const piVersion = usePiVersion(api);
+  const appUpdate = useAppUpdate(api);
   const solMode = useSolMode(api);
   const companionGateway = useCompanionGateway(api);
   const { state } = controller;
@@ -948,6 +951,10 @@ export function App({ api }: AppProps) {
       }} />}
       {settingsOpen && (
         <SettingsDialog
+          appUpdate={{ snapshot: appUpdate.snapshot, error: appUpdate.error, busy: appUpdate.busy,
+            onCheck: () => void appUpdate.check(), onDownload: () => void appUpdate.download(), onCancel: () => void appUpdate.cancel(),
+            onInstall: () => void appUpdate.install(composerDraft.flushAll), onAutoCheck: (enabled) => void appUpdate.setAutoCheck(enabled),
+            onOpenLink: (url) => runAction("打开下载页", () => api.openExternal(url)) }}
           piVersion={{ state: piVersion.state, onCheck: () => void piVersion.check(), onSync: () => void piVersion.sync() }}
           solMode={{ state: solMode.state, models: bootstrap?.models ?? [],
             runtimeBusy: state.streaming || state.compacting || state.queue.steering.length > 0 || state.queue.followUp.length > 0,
@@ -985,6 +992,7 @@ export function App({ api }: AppProps) {
       )}
       <ToastStack notices={state.notices} onDismiss={controller.dismissNotice} />
       {piVersion.notice && !settingsOpen && <PiVersionNotice state={piVersion.state} onSettings={() => { piVersion.dismiss(); openSettings(); }} onDismiss={piVersion.dismiss} />}
+      {appUpdate.notice && appUpdate.snapshot && !piVersion.notice && !settingsOpen && <AppUpdateNotice snapshot={appUpdate.snapshot} onSettings={() => { appUpdate.dismiss(); openSettings(); }} onDismiss={appUpdate.dismiss} />}
     </div>
   );
 }

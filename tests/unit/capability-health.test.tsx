@@ -115,6 +115,7 @@ describe("Capability Health", () => {
     localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify({ ...DEFAULT_PREFERENCES, teamFeaturesEnabled: true }));
     const snapshot = healthSnapshot("error", "Pi startup injection");
     const api = {
+      appUpdateGet: vi.fn(async () => ({ revision: 0, phase: "unavailable", currentVersion: "0.0.0", platform: "test", arch: "test", autoCheck: false, downloaded: false, unavailableReason: "test fixture" })),
       solModeGet: vi.fn(async () => ({ config: DEFAULT_SOL_MODE, phase: "disabled", features: [], auxiliaryTokens: 0, activities: [] })),
       capabilities: vi.fn(async () => snapshot),
       retryCapability: vi.fn(async () => snapshot),
@@ -151,6 +152,7 @@ describe("Capability Health", () => {
     const snapshot = healthSnapshot("error", "provider connection interrupted");
     const drafts = new Map<string, { readonly key: string; readonly text: string; readonly images: readonly never[]; readonly updatedAt: number }>();
     const api = {
+      appUpdateGet: vi.fn(async () => ({ revision: 0, phase: "unavailable", currentVersion: "0.0.0", platform: "test", arch: "test", autoCheck: false, downloaded: false, unavailableReason: "test fixture" })),
       solModeGet: vi.fn(async () => ({ config: DEFAULT_SOL_MODE, phase: "disabled", features: [], auxiliaryTokens: 0, activities: [] })),
       capabilities: vi.fn(async () => snapshot),
       retryCapability: vi.fn(async () => snapshot),

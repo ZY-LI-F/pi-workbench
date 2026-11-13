@@ -65,7 +65,7 @@ class FakeAgentRuntime implements AgentTaskRuntime {
         : [{ role: "assistant", stopReason: "stop", content: [], provider: "test", model: "test", timestamp: 1 }];
       return { id: "4", type: "response", command: command.type, success: true, data: { messages } };
     }
-    if (command.type === "prompt") return { id: "5", type: "response", command: command.type, success: true };
+    if (command.type === "prompt") return { id: "5", type: "response", command: command.type, success: true, data: { disposition: "started" } };
     throw new Error(`FakeAgentRuntime 没有实现命令 ${command.type}`);
   }
 
@@ -233,6 +233,21 @@ async function setup(
 }
 
 describe("AgentTaskRunner", () => {
+  it("suspends queue admission for installation and resumes it after a failed/cancelled handoff", async () => {
+    const { agentTaskService, runner, createTask, runtimeFactory } = await setup();
+    const release = runner.pauseForUpdate();
+    const taskId = await createTask("等待安装结束");
+    await agentTaskService.dispatchDirect(taskId);
+    runner.start();
+    await new Promise((resolve) => setImmediate(resolve));
+    runner.notify();
+    expect(runtimeFactory.runtimes).toHaveLength(0);
+    release();
+    await vi.waitFor(() => expect(runtimeFactory.runtimes[0]?.running).toBe(true));
+    expect(() => runner.pauseForUpdate()).toThrow("团队任务正在执行");
+    await runner.shutdown();
+  });
+
   it("inherits the application model when the Agent has no model override", async () => {
     const runtimeFactory = new FakeAgentRuntimeFactory();
     const { agentTaskService, runner, createTask } = await setup(
@@ -416,6 +431,28 @@ describe("AgentTaskRunner", () => {
     });
     expect(repository.state.tasks.find((task) => task.id === taskId)?.stage).toBe("blocked");
     expect(repository.state.comments.some((comment) => comment.taskId === taskId && comment.author === "agent")).toBe(false);
+  });
+
+  it("ends a direct task whose input was handled by an extension without starting a model run", async () => {
+    const factory = new FakeAgentRuntimeFactory();
+    const create = factory.create.bind(factory);
+    vi.spyOn(factory, "create").mockImplementation((callbacks) => {
+      const runtime = create(callbacks);
+      const send = runtime.send.bind(runtime);
+      vi.spyOn(runtime, "send").mockImplementation(async (command) => command.type === "prompt"
+        ? { type: "response", command: "prompt", success: true, data: { disposition: "handled" } }
+        : send(command));
+      return runtime;
+    });
+    const { repository, agentTaskService, runner, createTask } = await setup(factory);
+    const taskId = await createTask("验证扩展拦截", { kind: "agent", agentId: "builder" });
+    await agentTaskService.dispatchDirect(taskId);
+    runner.start();
+    await vi.waitFor(() => expect(repository.state.agentTasks.find((task) => task.taskId === taskId)).toMatchObject({
+      status: "failed", error: "Pi 扩展已处理任务输入，未为该输入启动模型回合",
+    }));
+    expect(factory.runtimes[0]?.stop).toHaveBeenCalledOnce();
+    await runner.shutdown();
   });
 
   it("runs a Claude stream-json shim end to end through the shared AgentTaskRunner", async () => {

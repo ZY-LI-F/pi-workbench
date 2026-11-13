@@ -1,3 +1,6 @@
+import { updateBaseUrl } from "./src/shared/update-feed.mjs";
+
+const downloadBaseUrl = updateBaseUrl(process.env.STELLA_DOWNLOAD_BASE_URL);
 const APPLE_NOTARIZATION_GROUPS = Object.freeze([
   Object.freeze(["APPLE_API_KEY", "APPLE_API_KEY_ID", "APPLE_API_ISSUER"]),
   Object.freeze(["APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"]),
@@ -32,6 +35,9 @@ export default {
   appId: "dev.stella.piworkbench",
   productName: "Stella Pi Workbench",
   executableName: "Stella Pi Workbench",
+  // null explicitly disables repository-inferred feeds in builds without a distribution endpoint.
+  publish: downloadBaseUrl ? { provider: "generic", url: `${downloadBaseUrl}updates/stable/\${os}/\${arch}/`, useMultipleRangeRequest: false } : null,
+  extraMetadata: { stellaUpdateBaseUrl: downloadBaseUrl ?? null },
   directories: {
     output: "release",
     buildResources: "build",

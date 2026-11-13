@@ -1,6 +1,7 @@
 node_modules/
 out/
 dist/
+__pycache__/
 release/
 coverage/
 test-results/

@@ -28,6 +28,7 @@ import type {
 import type { CapabilityHealthSnapshot, CapabilityName } from "./capabilities";
 import type { PiVersionSnapshot, PiVersionSyncResult } from "./pi-version";
 import type { SolModeConfig, SolModeSnapshot } from "./sol-mode";
+import type { AppUpdateSnapshot } from "./app-update";
 import type {
   ConfigureExecutionBackendInput,
   ExecutionBackendCatalogSnapshot,
@@ -157,6 +158,11 @@ export type SerializableMessage = {
   readonly stella?: { readonly key: string; readonly entryId?: string; readonly liveScope?: string; readonly startSequence?: number; readonly endSequence?: number };
 } & (
   | {
+      readonly role: "system";
+      readonly content: string | readonly Extract<SerializableContentBlock, { type: "text" }>[];
+      readonly timestamp: number;
+    }
+  | {
       readonly role: "user";
       readonly content: string | readonly SerializableContentBlock[];
       readonly timestamp: number;
@@ -250,6 +256,7 @@ export type RuntimeSignal =
   | { readonly type: "protocol_error"; readonly message: string; readonly record: string };
 
 export type BridgeEvent =
+  | { readonly source: "app-update"; readonly payload: AppUpdateSnapshot }
   | { readonly source: "sol"; readonly payload: SolModeSnapshot }
   | { readonly source: "pi"; readonly payload: AgentSessionEvent | RpcExtensionUIRequest; readonly scope?: RuntimeScope }
   | { readonly source: "runtime"; readonly payload: RuntimeSignal; readonly scope?: RuntimeScope }
@@ -260,6 +267,12 @@ export type BridgeEvent =
   | { readonly source: "companion"; readonly payload: { readonly type: "gateway-status"; readonly status: CompanionGatewayStatus } };
 
 export interface StellaDesktopApi {
+  appUpdateGet(): Promise<AppUpdateSnapshot>;
+  appUpdateCheck(): Promise<AppUpdateSnapshot>;
+  appUpdateDownload(): Promise<AppUpdateSnapshot>;
+  appUpdateCancel(): Promise<AppUpdateSnapshot>;
+  appUpdateInstall(): Promise<AppUpdateSnapshot>;
+  appUpdateSetAutoCheck(enabled: boolean): Promise<AppUpdateSnapshot>;
   solModeGet(): Promise<SolModeSnapshot>;
   solModeApply(config: SolModeConfig): Promise<SolModeSnapshot>;
   piVersionCheck(): Promise<PiVersionSnapshot>;
